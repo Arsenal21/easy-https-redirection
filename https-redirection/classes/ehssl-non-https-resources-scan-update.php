@@ -538,14 +538,14 @@ class EHSSL_Non_HTTPS_Resources_Scan_Update {
     }
 
     public function update_urls_in_post_type_item( &$item ) {
+        global $wpdb;
+
         $cols_map = isset( $item['cols_map'] ) ? maybe_unserialize( $item['cols_map'] ) : array();
         $meta_map = isset( $item['meta_map'] ) ? maybe_unserialize( $item['meta_map'] ) : array();
 
         $post_id = (int) $item['source_uid'];
 
         if (! empty( $cols_map ) ) {
-
-            global $wpdb;
             $post = $wpdb->get_row( $wpdb->prepare( "SELECT ID, post_content, post_excerpt FROM {$wpdb->posts} WHERE ID = %d", $post_id ) );
             if ( empty( $post ) ) {
                 return;
@@ -558,18 +558,7 @@ class EHSSL_Non_HTTPS_Resources_Scan_Update {
                     continue;
                 }
 
-                $value = $post->$column;
-
-                // Check if the column data is serialized or not.
-                $was_serialized = is_serialized( $value );
-
-                $value = $this->replace_urls_recursively( $value, $urls );
-
-                if ( $was_serialized ) {
-                    $value = maybe_serialize( $value );
-                }
-
-                $update_columns[ $column ] = $value;
+                $update_columns[ $column ] = $this->replace_urls_recursively( $post->$column, $urls );
             }
 
             if ( ! empty( $update_columns ) ) {
@@ -586,14 +575,23 @@ class EHSSL_Non_HTTPS_Resources_Scan_Update {
         }
 
         if ( ! empty( $meta_map ) ) {
-            $meta_keys_to_update = array_keys( $meta_map );
-            $all_meta            = get_post_meta( $post_id );
-            foreach ( $meta_keys_to_update as $meta_key ) {
-                $value = isset($all_meta[$meta_key][0]) ? $all_meta[$meta_key][0] : '';
+            // A meta key can have several rows, so update each row by its own ID.
+            $meta_rows = $wpdb->get_results( $wpdb->prepare( "SELECT meta_id, meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d", $post_id ) );
+            foreach ( $meta_rows as $meta_row ) {
+                if ( empty( $meta_map[ $meta_row->meta_key ] ) ) {
+                    continue;
+                }
 
-                $value = $this->replace_urls_recursively( $value, $meta_map[ $meta_key ] );
+                // Decode exactly once, as get_post_meta() does for a single key.
+                $value = maybe_unserialize( $meta_row->meta_value );
+                $value = $this->replace_urls_recursively( $value, $meta_map[ $meta_row->meta_key ] );
 
-                update_post_meta( $post_id, $meta_key, $value );
+                if ( maybe_serialize( $value ) === $meta_row->meta_value ) {
+                    continue;
+                }
+
+                // Unlike update_post_meta(), this does not unslash, so the value must not be slashed.
+                update_metadata_by_mid( 'post', $meta_row->meta_id, $value );
             }
         }
 
@@ -629,11 +627,12 @@ class EHSSL_Non_HTTPS_Resources_Scan_Update {
     }
 
     /**
-     * Makes sure it properly updates serialized data.
+     * Replaces URLs in a value that WordPress has already decoded.
+     *
+     * Never unserialize here: strings can contain visitor-supplied text, which
+     * would allow PHP object injection.
      */
     public function replace_urls_recursively( $value_to_update, $urls ) {
-        $value_to_update = maybe_unserialize( $value_to_update );
-
         if ( is_array( $value_to_update ) ) {
             foreach ( $value_to_update as $key => $value ) {
                 $value_to_update[ $key ] = $this->replace_urls_recursively( $value, $urls );
@@ -651,6 +650,11 @@ class EHSSL_Non_HTTPS_Resources_Scan_Update {
         }
 
         if ( is_string( $value_to_update ) ) {
+            // Changing the text would break the string lengths stored in serialized data.
+            if ( is_serialized( $value_to_update ) ) {
+                return $value_to_update;
+            }
+
             foreach ( $urls as $url ) {
                 $value_to_update = $this->replace_with_https( $url, $value_to_update );
             }

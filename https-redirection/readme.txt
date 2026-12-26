@@ -141,6 +141,11 @@ Here is an example for German language files.
 
 == Changelog ==
 
+= WIP =
+* Improved how the mixed content scanner tool handles serialized data when updating URLs.
+* Fixed an issue where updating URLs could overwrite the values of a custom field that has multiple values.
+* Fixed an issue where updating URLs could remove backslashes from post meta values.
+
 = v2.0.2 =
 * Security improvement: Added capability and nonce checks to mixed-content scanner AJAX actions to prevent unauthorized access to scan results and URL updates. Thanks to Mohammed for reporting this issue.
 * Security improvement: Added capability and nonce checks to dashboard widget order saving.
