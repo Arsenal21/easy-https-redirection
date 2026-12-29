@@ -3,8 +3,8 @@ Contributors: Tips and Tricks HQ
 Donate link: https://www.tipsandtricks-hq.com/development-center
 Tags: ssl, https, force ssl, insecure content, redirection, automatic redirection, htaccess, https redirection, ssl certificate, secure page, secure, force https
 Requires at least: 6.5
-Tested up to: 7.1
-Stable tag: 2.0.2
+Tested up to: 7.2
+Stable tag: 2.0.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -141,7 +141,7 @@ Here is an example for German language files.
 
 == Changelog ==
 
-= WIP =
+= v2.0.3 =
 * Improved how the mixed content scanner tool handles serialized data when updating URLs.
 * Fixed an issue where updating URLs could overwrite the values of a custom field that has multiple values.
 * Fixed an issue where updating URLs could remove backslashes from post meta values.
